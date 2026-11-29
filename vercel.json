@@ -34,6 +34,10 @@
       "dest": "/api/dodo/initialize.js"
     },
     {
+      "src": "/api/verify-payment",
+      "dest": "/api/verify-payment.js"
+    },
+    {
       "src": "/api/deliver-pdf",
       "dest": "/api/deliver-pdf.js"
     },
