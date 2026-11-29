@@ -388,7 +388,7 @@
       <div class="absolute -inset-1 bg-gradient-to-r from-emerald-500/20 via-cyan-500/20 to-teal-500/20 rounded-3xl blur-xl opacity-50 group-hover:opacity-90 transition-all duration-700"></div>
 
       <div class="relative rounded-2xl bg-gradient-to-b from-zinc-900/90 to-[#0C0E14] border border-white/10 p-8 text-center cursor-pointer hover:border-emerald-500/40 transition-all duration-300">
-        <input type="file" id="file-input" accept="image/*" class="hidden">
+        <input type="file" id="file-input" accept="image/*" multiple class="hidden">
         
         <!-- Drop Zone UI -->
         <div id="drop-zone" onclick="handleDropZoneClick(event)" class="flex flex-col items-center justify-center py-6">
@@ -1082,7 +1082,7 @@
         const dt = e.dataTransfer;
         const files = dt ? dt.files : null;
         if (files && files.length > 0) {
-          handleFileSelection(files[0]);
+          handleFileSelection(Array.from(files));
         }
       }
     }
@@ -1090,36 +1090,61 @@
 
     if (fileInput) {
       fileInput.addEventListener('change', function(e) {
-        if (e.target.files && e.target.files[0]) {
-          handleFileSelection(e.target.files[0]);
+        const picked = Array.from(e.target.files || []);
+        if (picked.length) {
+          handleFileSelection(picked);
         }
       });
     }
 
-    // File processing with instant visual reaction
-    function handleFileSelection(file) {
-      if (!file) return;
+    // File processing with instant visual reaction (multi-photo, max 10)
+    const MAX_CABINET_PHOTOS = 10;
 
-      // Reset fileInput value so re-selecting same file works
-      if (fileInput) fileInput.value = '';
+    function readAndShrink(file, maxSide) {
+      maxSide = maxSide || 1600;
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onerror = reject;
+        r.onload = e => {
+          const img = new Image();
+          img.onerror = () => resolve({ dataUrl: e.target.result, mimeType: file.type || 'image/jpeg' });
+          img.onload = () => {
+            const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * s);
+            c.height = Math.round(img.height * s);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            resolve({ dataUrl: c.toDataURL('image/jpeg', 0.85), mimeType: 'image/jpeg' });
+          };
+          img.src = e.target.result;
+        };
+        r.readAsDataURL(file);
+      });
+    }
 
-      // Instant UI response: show image in scanning box immediately
-      let previewUrl;
-      try {
-        previewUrl = URL.createObjectURL(file);
-      } catch (err) {
-        console.warn("URL.createObjectURL failed:", err);
+    async function handleFileSelection(input) {
+      let files = (Array.isArray(input) ? input : [input]).filter(f => f && f.type && f.type.startsWith('image/'));
+      if (!files.length) return;
+      if (files.length > MAX_CABINET_PHOTOS) {
+        alert('Maximum ' + MAX_CABINET_PHOTOS + ' photos. The first ' + MAX_CABINET_PHOTOS + ' will be used.');
+        files = files.slice(0, MAX_CABINET_PHOTOS);
       }
 
-      if (previewUrl && previewImage) {
-        previewImage.src = previewUrl;
+      // Reset fileInput value so re-selecting same files works
+      if (fileInput) fileInput.value = '';
+
+      // Instant UI response: show first image in scanning box immediately
+      try {
+        previewImage.src = URL.createObjectURL(files[0]);
+      } catch (err) {
+        console.warn("URL.createObjectURL failed:", err);
       }
 
       dropZone.classList.add('hidden');
       scanningState.classList.remove('hidden');
       resultsSection.classList.add('hidden');
       errorBanner.classList.add('hidden');
-      scanStepText.innerText = "Analyzing bottle labels & active dosages via Vision OCR...";
+      scanStepText.innerText = "Analyzing " + files.length + " photo(s): bottle labels & active dosages via Vision OCR...";
 
       // If user hasn't purchased the $99 Master License yet:
       if (!isCustomerPaid()) {
@@ -1138,24 +1163,22 @@
       }
 
       // If customer has paid:
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        executeScan(evt.target.result, file.type || 'image/jpeg');
-      };
-      reader.onerror = function(err) {
+      try {
+        const photos = await Promise.all(files.map(f => readAndShrink(f)));
+        executeScan(photos);
+      } catch (err) {
         console.error("FileReader error: ", err);
         fallbackDemoScan();
-      };
-      reader.readAsDataURL(file);
+      }
     }
 
     function loadSampleStack() {
       const sampleImg = 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80';
-      executeScan(sampleImg, 'image/jpeg', true);
+      executeScan([{ dataUrl: sampleImg, mimeType: 'image/jpeg' }], true);
     }
 
-    async function executeScan(imgDataUri, mimeType = 'image/jpeg', isSample = false) {
-      previewImage.src = imgDataUri;
+    async function executeScan(photos, isSample = false) {
+      previewImage.src = photos[0].dataUrl;
       dropZone.classList.add('hidden');
       scanningState.classList.remove('hidden');
       resultsSection.classList.add('hidden');
@@ -1164,10 +1187,10 @@
       const userKey = localStorage.getItem('CABINETSCAN_GEMINI_KEY');
 
       if (!isSample && userKey && userKey.trim().length > 10) {
-        scanStepText.innerText = "Transmitting image to Gemini 1.5 Flash Vision...";
+        scanStepText.innerText = "Transmitting " + photos.length + " image(s) to Gemini 1.5 Flash Vision...";
         try {
-          const rawBase64 = imgDataUri.split(',')[1];
-          const result = await callGeminiVision(rawBase64, mimeType, userKey);
+          const images = photos.map(p => ({ base64: p.dataUrl.split(',')[1], mimeType: p.mimeType }));
+          const result = await callGeminiVision(images, userKey);
           currentScanData = result;
           renderResults(result);
         } catch (err) {
@@ -1200,7 +1223,8 @@
       }, 700);
     }
 
-    async function callGeminiVision(base64Image, mimeType, apiKey) {
+    async function callGeminiVision(images, apiKey) {
+      const multiNote = images.length > 1 ? ('\n\nYou are given ' + images.length + ' photos of the SAME medicine cabinet / supplement stack. Merge all detected items into one list, remove duplicates, and check interactions ACROSS all photos together.') : '';
       const SYSTEM_PROMPT = `You are CabinetScan AI, an elite clinical pharmacologist, precision medicine auditor, and HIPAA-compliant data engine.
 
 MANDATORY ZERO-KNOWLEDGE PRIVACY DIRECTIVE:
@@ -1234,8 +1258,8 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         contents: [{
           role: "user",
           parts: [
-            { text: SYSTEM_PROMPT },
-            { inline_data: { mime_type: mimeType, data: base64Image } }
+            { text: SYSTEM_PROMPT + multiNote },
+            ...images.map(i => ({ inline_data: { mime_type: i.mimeType, data: i.base64 } }))
           ]
         }],
         generationConfig: {
