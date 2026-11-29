@@ -1153,8 +1153,11 @@
           setTimeout(() => {
             scanStepText.innerText = "⚠️ 8 Compounds & 2 Dangerous Contraindications Detected! Custom 10-Page Clinical Dossier Compiled.";
             setTimeout(() => {
+              // PAYWALL: no analysis before payment. Keep the data for the post-payment unlock, show only the checkout wall.
               currentScanData = getMockAnalysis();
-              renderResults(currentScanData);
+              scanningState.classList.add('hidden');
+              dropZone.classList.remove('hidden');
+              resultsSection.classList.add('hidden');
               openCheckoutModal('dodo');
             }, 900);
           }, 1400);
