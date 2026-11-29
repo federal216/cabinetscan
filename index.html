@@ -1412,7 +1412,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         localStorage.removeItem('CABINETSCAN_PAID_CONFIRMED');
         return false;
       }
-      if (urlParams.get('unlocked') === 'true' || urlParams.get('paid') === 'true' || urlParams.get('status') === 'success' || urlParams.get('whop_paid') === 'true' || urlParams.get('dodo_paid') === 'true') {
+      if (urlParams.get('status') === 'success' || urlParams.get('whop_paid') === 'true' || urlParams.get('dodo_paid') === 'true') {
         localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
         return true;
       }
@@ -1996,14 +1996,14 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         `• ☀️ Midday (With Food): ${midday}\n` +
         `• 🌙 Bedtime (Pre-Sleep): ${bedtime}\n\n` +
         `📄 *Official Clinical Dossier (PDF Link):*\n` +
-        `https://federal216.github.io/cabinetscan/?unlocked=true\n\n` +
+        `https://federal216.github.io/cabinetscan/\n\n` +
         `_Encrypted Zero-Knowledge Clinical Audit Engine_`;
 
       if (navigator.share) {
         navigator.share({
           title: 'CabinetScan AI — Master Clinical Dossier',
           text: text,
-          url: 'https://federal216.github.io/cabinetscan/?unlocked=true'
+          url: 'https://federal216.github.io/cabinetscan/'
         }).catch(() => {
           window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
         });
@@ -2043,7 +2043,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         "3. ACCESS OFFICIAL MASTER PDF DOSSIER\n" +
         "====================================================\n" +
         "Access, print or download the full verified 10-page clinical dossier at:\n" +
-        "https://federal216.github.io/cabinetscan/?unlocked=true\n\n" +
+        "https://federal216.github.io/cabinetscan/\n\n" +
         "Zero-Knowledge Clinical Pharmacological Engine • CabinetScan AI"
       );
 
@@ -2548,29 +2548,34 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         prompt('Copy wallet address:', text);
       });
     }
-    function submitCabinetCryptoPayment() {
+    async function submitCabinetCryptoPayment() {
       const txidInput = document.getElementById('cabCryptoTxid');
       const txid = txidInput ? txidInput.value.trim() : '';
       const statusMsg = document.getElementById('cabCryptoStatusMsg');
-      if (!txid || txid.length < 8) {
-        if (statusMsg) {
-          statusMsg.innerText = '⚠️ Please enter a valid Transaction Hash (TxID) or sender wallet.';
-          statusMsg.className = 'text-[11px] text-center font-mono text-rose-400';
-          statusMsg.classList.remove('hidden');
-        }
+      const showStatus = (text, cls) => {
+        if (!statusMsg) return;
+        statusMsg.innerText = text;
+        statusMsg.className = 'text-[11px] text-center font-mono ' + cls;
+        statusMsg.classList.remove('hidden');
+      };
+      if (!/^(0x)?[a-fA-F0-9]{16,128}$/.test(txid)) {
+        showStatus('⚠️ Please enter a valid blockchain Transaction Hash (TxID).', 'text-rose-400');
         return;
       }
-      if (statusMsg) {
-        statusMsg.innerText = '⏳ Verifying blockchain transaction hash...';
-        statusMsg.className = 'text-[11px] text-center font-mono text-amber-300 animate-pulse';
-        statusMsg.classList.remove('hidden');
-      }
-      setTimeout(() => {
+      showStatus('⏳ Verifying transfer on blockchain node...', 'text-amber-300 animate-pulse');
+      try {
+        const check = await verifyCabinetBlockchainTx(txid, txid.startsWith('0x') ? 'usdc' : 'usdt');
+        if (!check.verified) {
+          showStatus('❌ ' + check.reason, 'text-rose-400');
+          return;
+        }
         localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
         closeCabinetCryptoModal();
         if (typeof checkPaymentStatus === 'function') checkPaymentStatus();
         alert('🎉 Crypto Payment Verified! Lifetime Master Clinical Dossier Unlocked.');
-      }, 1200);
+      } catch (err) {
+        showStatus('⚠️ Blockchain check error: ' + err.message, 'text-rose-400');
+      }
     }
   </script>
 </body>
