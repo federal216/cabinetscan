@@ -309,7 +309,7 @@
 
         <a href="sample_cabinetscan_dossier.pdf" target="_blank" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-semibold text-emerald-400 transition-all">
           <i data-lucide="file-text" class="w-4 h-4"></i>
-          <span>Sample PDF (10–15 Pgs)</span>
+          <span>Sample PDF (10 Pgs)</span>
         </a>
         <a href="https://github.com/federal216/cabinetscan" target="_blank" class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white transition-all">
           <i data-lucide="github" class="w-4 h-4"></i>
@@ -410,7 +410,7 @@
             </button>
             <a id="view-sample-pdf-btn" href="sample_cabinetscan_dossier.pdf" target="_blank" onclick="event.stopPropagation();" class="px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-semibold text-emerald-400 transition-all flex items-center gap-2 shadow-sm">
               <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-400"></i>
-              View Sample 10–15 Page PDF Dossier (Min 10 Pgs)
+              Preview Sample 10-Page PDF Dossier
             </a>
           </div>
         </div>
@@ -900,7 +900,7 @@
     <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold text-zinc-300 border-b border-white/5 pb-6">
       <button type="button" onclick="openLegalModal('terms')" class="hover:text-emerald-400 transition cursor-pointer underline decoration-zinc-600 underline-offset-4">Terms of Service</button>
       <span class="text-zinc-700">·</span>
-      <button type="button" onclick="openLegalModal('privacy')" class="hover:text-emerald-400 transition cursor-pointer underline decoration-zinc-600 underline-offset-4">Privacy &amp; HIPAA Notice</button>
+      <button type="button" onclick="openLegalModal('privacy')" class="hover:text-emerald-400 transition cursor-pointer underline decoration-zinc-600 underline-offset-4">Privacy &amp; Local Redaction</button>
       <span class="text-zinc-700">·</span>
       <button type="button" onclick="openLegalModal('refund')" class="hover:text-emerald-400 transition cursor-pointer underline decoration-zinc-600 underline-offset-4">Refund Policy (14-Day Guarantee)</button>
       <span class="text-zinc-700">·</span>
@@ -917,7 +917,7 @@
     <div class="flex flex-col sm:flex-row items-center justify-between text-[11px] text-zinc-600 font-mono pt-4 border-t border-white/5 gap-2">
       <div>&copy; 2026 CabinetScan AI &bull; Autonomous Pharmacological Audit Engine</div>
       <div class="flex items-center gap-3">
-        <a href="mailto:support@cabinetscan.ai" class="text-zinc-400 hover:text-emerald-400 transition">support@cabinetscan.ai</a>
+        <a href="mailto:hseenglishdestek@gmail.com" class="text-zinc-400 hover:text-emerald-400 transition">hseenglishdestek@gmail.com</a>
         <span>&bull;</span>
         <button type="button" onclick="openKeyModal()" class="text-zinc-600 hover:text-zinc-400 underline transition-colors">
           Dev / API Key
@@ -1190,7 +1190,7 @@
       const userKey = localStorage.getItem('CABINETSCAN_GEMINI_KEY');
 
       if (!isSample && userKey && userKey.trim().length > 10) {
-        scanStepText.innerText = "Transmitting " + photos.length + " image(s) to Gemini 1.5 Flash Vision...";
+        scanStepText.innerText = "Transmitting " + photos.length + " image(s) to Gemini 2.5 Flash Vision...";
         try {
           const images = photos.map(p => ({ base64: p.dataUrl.split(',')[1], mimeType: p.mimeType }));
           const result = await callGeminiVision(images, userKey);
@@ -1202,6 +1202,9 @@
           fallbackDemoScan();
         }
       } else {
+        if (!isSample) {
+          showError("Demo Reference Preview: Save your own free Gemini Vision API key (Dev / API Key in footer) to scan your custom uploaded bottles live.");
+        }
         fallbackDemoScan();
       }
     }
@@ -1228,10 +1231,10 @@
 
     async function callGeminiVision(images, apiKey) {
       const multiNote = images.length > 1 ? ('\n\nYou are given ' + images.length + ' photos of the SAME medicine cabinet / supplement stack. Merge all detected items into one list, remove duplicates, and check interactions ACROSS all photos together.') : '';
-      const SYSTEM_PROMPT = `You are CabinetScan AI, an elite clinical pharmacologist, precision medicine auditor, and HIPAA-compliant data engine.
+      const SYSTEM_PROMPT = `You are CabinetScan AI, an autonomous clinical pharmacology reference analyzer and privacy-first data redaction engine.
 
 MANDATORY ZERO-KNOWLEDGE PRIVACY DIRECTIVE:
-1. SCAN & REDACT PII: If the image contains any patient names, doctor names, clinic names, pharmacy addresses, phone numbers, or Rx numbers, you MUST CENSOR AND REDACT THEM. Never return personal identifiable information (PII). Return "patient_identity": "[REDACTED_PATIENT_HIPAA_SAFE]".
+1. SCAN & REDACT PII: If the image contains any patient names, doctor names, clinic names, pharmacy addresses, phone numbers, or Rx numbers, you MUST CENSOR AND REDACT THEM. Never return personal identifiable information (PII). Return "patient_identity": "[REDACTED_CLIENT_SAFE]".
 2. EXTRACT DEEP SENSITIVE CLINICAL DATA:
    - Exact chemical/compound names (drugs, supplements, nootropics, peptides).
    - Active dosages (mg, mcg, IU, mL) and formulations (chelate, oxide, liposomal, etc.).
@@ -2261,13 +2264,13 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       <div id="legalPrivacyContent" class="space-y-4 text-zinc-300 text-xs leading-relaxed hidden">
         <h3 class="text-lg font-black text-white border-b border-zinc-800 pb-3 flex items-center gap-2">
           <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
-          Privacy &amp; HIPAA Compliance Notice
+          Privacy &amp; Local Redaction Notice
         </h3>
-        <p class="text-zinc-500 font-mono">Last updated: November 22, 2026</p>
-        <p><strong>1. Zero-Knowledge Ephemeral Processing:</strong> Uploaded images of medicine cabinets or supplement labels are analyzed purely in-memory via multimodal vision endpoints to perform compound OCR. Images are never archived, sold, or shared with third-party advertisers or insurance brokers.</p>
-        <p><strong>2. Automatic PII Redaction:</strong> Our vision pipeline automatically masks and discards personally identifiable health information (names, prescription Rx numbers, doctor credentials, and addresses) before generating audit telemetry.</p>
+        <p class="text-zinc-500 font-mono">Last updated: December 1, 2026</p>
+        <p><strong>1. Zero-Knowledge Ephemeral Processing:</strong> Uploaded images of medicine cabinets or supplement labels are analyzed transiently via vision endpoints to perform compound OCR. Images are never archived, sold, or shared with advertisers or third parties. CabinetScan AI is educational research software and not a HIPAA-regulated medical record system.</p>
+        <p><strong>2. Automatic PII Redaction:</strong> Our vision pipeline automatically masks personally identifiable information (names, prescription Rx numbers, clinic details) before generating summary telemetry.</p>
         <p><strong>3. Payment &amp; Billing Security:</strong> We do not store or process payment card numbers or banking credentials on our servers. All transactions are securely processed by PCI-DSS Level 1 certified payment partners (Whop / Dodo Payments) using 256-bit SSL encryption.</p>
-        <p><strong>4. Data Subject Rights:</strong> You may request full deletion of any associated session tokens or audit logs at any time by contacting our privacy team at <a href="mailto:support@cabinetscan.ai" class="text-emerald-400 underline">support@cabinetscan.ai</a>.</p>
+        <p><strong>4. Data Subject Rights:</strong> You may request full deletion of any associated session tokens or audit logs at any time by contacting our privacy team at <a href="mailto:hseenglishdestek@gmail.com" class="text-emerald-400 underline">hseenglishdestek@gmail.com</a>.</p>
       </div>
 
       <!-- Refund Content -->
@@ -2276,10 +2279,10 @@ Respond ONLY with this raw JSON structure (no markdown fences):
           <i data-lucide="rotate-ccw" class="w-5 h-5 text-emerald-400"></i>
           Refund &amp; Cancellation Policy
         </h3>
-        <p class="text-zinc-500 font-mono">Last updated: November 22, 2026</p>
-        <p><strong>1. 100% Satisfaction Guarantee:</strong> We stand fully behind the clinical utility of our autonomous stack auditing technology. If CabinetScan AI fails to identify your readable supplement labels, encounters an unresolvable technical error, or if you are not completely satisfied with your Master Dossier, you are entitled to a full refund.</p>
+        <p class="text-zinc-500 font-mono">Last updated: December 1, 2026</p>
+        <p><strong>1. 14-Day Money-Back Guarantee:</strong> We stand behind the utility of our autonomous stack auditing technology. If CabinetScan AI fails to identify your readable supplement labels, encounters an unresolvable technical error, or if you are not satisfied with your Master Dossier, you are entitled to a full refund.</p>
         <p><strong>2. 14-Day Refund Window:</strong> You may request a full refund within 14 calendar days of your initial purchase date with zero hassle.</p>
-        <p><strong>3. How to Request:</strong> Simply send an email with your transaction reference or Order ID to <a href="mailto:support@cabinetscan.ai" class="text-emerald-400 underline font-mono">support@cabinetscan.ai</a> or <a href="mailto:karakoc.i@gmail.com" class="text-emerald-400 underline font-mono">karakoc.i@gmail.com</a>. All valid requests are processed within 24–48 business hours and credited back to your original payment method.</p>
+        <p><strong>3. How to Request:</strong> Simply send an email with your transaction reference or Order ID to <a href="mailto:hseenglishdestek@gmail.com" class="text-emerald-400 underline font-mono">hseenglishdestek@gmail.com</a> or <a href="mailto:karakoc.i@gmail.com" class="text-emerald-400 underline font-mono">karakoc.i@gmail.com</a>. All valid requests are processed within 24–48 business hours and credited back to your original payment method.</p>
       </div>
 
       <!-- Contact Content -->
@@ -2290,7 +2293,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         </h3>
         <p class="text-zinc-500 font-mono">We are here to assist with any questions regarding clinical audits, billing, or custom stacks.</p>
         <div class="p-4 rounded-xl bg-zinc-900/80 border border-white/5 space-y-2">
-          <p><strong>Official Inquiries &amp; Support:</strong> <a href="mailto:support@cabinetscan.ai" class="text-emerald-400 underline font-mono">support@cabinetscan.ai</a></p>
+          <p><strong>Official Inquiries &amp; Support:</strong> <a href="mailto:hseenglishdestek@gmail.com" class="text-emerald-400 underline font-mono">hseenglishdestek@gmail.com</a></p>
           <p><strong>Direct Billing Desk:</strong> <a href="mailto:karakoc.i@gmail.com" class="text-emerald-400 underline font-mono">karakoc.i@gmail.com</a></p>
           <p class="text-zinc-500 text-[11px]">Typical response time: Under 4 business hours (Monday – Friday, 09:00 – 18:00 UTC).</p>
         </div>
