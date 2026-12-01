@@ -896,7 +896,7 @@
   </section>
 
   <footer class="border-t border-white/5 py-12 px-4 text-center text-xs text-zinc-500 max-w-4xl mx-auto space-y-5">
-    <!-- Required Legal Compliance Navigation Links (Paddle / Whop / Consumer Protection) -->
+    <!-- Required Legal Compliance Navigation Links (Whop / Dodo Payments / Consumer Protection) -->
     <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold text-zinc-300 border-b border-white/5 pb-6">
       <button type="button" onclick="openLegalModal('terms')" class="hover:text-emerald-400 transition cursor-pointer underline decoration-zinc-600 underline-offset-4">Terms of Service</button>
       <span class="text-zinc-700">·</span>
@@ -1255,7 +1255,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
   }
 }`;
 
-      const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+      const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
       const payload = {
         contents: [{
@@ -1412,7 +1412,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         localStorage.removeItem('CABINETSCAN_PAID_CONFIRMED');
         return false;
       }
-      if (urlParams.get('status') === 'success' || urlParams.get('whop_paid') === 'true' || urlParams.get('dodo_paid') === 'true') {
+      if (urlParams.get('whop_paid') === 'true') {
         localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
         return true;
       }
@@ -1637,7 +1637,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         }
       }
       // Direct checkout URL fallback for static GitHub Pages host
-      const directCabinetDodoUrl = `https://test.checkout.dodopayments.com/buy/pdt_0Nsi1itVeozy7gIIA0y?email=${encodeURIComponent(email)}`;
+      const directCabinetDodoUrl = `https://checkout.dodopayments.com/buy/pdt_0Nt8pf2pUKLY9JcqXiaZo?quantity=1&email=${encodeURIComponent(email)}`;
       window.location.href = directCabinetDodoUrl;
     }
 
@@ -1775,16 +1775,43 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       document.body.removeChild(link);
     }
 
-    function restorePurchasePrompt() {
-      const orderId = prompt("Enter your Dodo or Whop Order Confirmation ID (e.g., DODO-XXXX or WHOP-XXXX):");
+    async function restorePurchasePrompt() {
+      const orderId = prompt("Enter your Dodo Payment/Session ID (pay_... / cks_...) or Blockchain TxID (USDT/USDC):");
       if (!orderId) return;
-      const clean = orderId.trim().toUpperCase();
-      if (clean.startsWith("DODO-") || clean.startsWith("WHOP-") || clean.startsWith("CS-") || clean.length >= 8) {
-        localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
-        alert("License verified successfully! Unlocking your full Master Clinical Dossier.");
-        location.reload();
+      const clean = orderId.trim();
+      const lower = clean.toLowerCase();
+      let payload = null;
+      if (lower.startsWith("pay_") || lower.startsWith("cks_")) {
+        payload = {
+          productKey: "cabinetscan",
+          paymentMethod: "dodo",
+          ...(lower.startsWith("cks_") ? { sessionId: clean } : { paymentId: clean })
+        };
+      } else if (/^0x[a-f0-9]{64}$/i.test(clean)) {
+        payload = { productKey: "cabinetscan", paymentMethod: "crypto", network: "usdc", transactionId: clean };
+      } else if (/^[a-f0-9]{64}$/i.test(clean)) {
+        payload = { productKey: "cabinetscan", paymentMethod: "crypto", network: "usdt", transactionId: clean };
       } else {
-        alert("Invalid Order ID. Please check your Dodo or Whop receipt email or click 'Instant Unlock' to purchase your license.");
+        alert("Please enter a valid Dodo ID (pay_... or cks_...) or 64-character USDT/USDC TxID. For Whop orders, check your confirmation email or contact hseenglishdestek@gmail.com.");
+        return;
+      }
+
+      try {
+        const res = await fetch(getCabinetApiUrl('/api/verify-payment'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.verified) {
+          localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
+          alert("Payment verified! Unlocking your Master Clinical Dossier.");
+          location.reload();
+        } else {
+          alert(data.error || "Payment could not be verified yet. Please check your transaction ID or email hseenglishdestek@gmail.com.");
+        }
+      } catch (err) {
+        alert("Unable to reach verification server. Please try again or contact hseenglishdestek@gmail.com.");
       }
     }
 
@@ -1847,6 +1874,41 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       lucide.createIcons();
     }
 
+    async function verifyCabinetRedirectAndUnlock() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (isCustomerPaid()) {
+        checkPaymentStatus();
+        return;
+      }
+      const paymentId = urlParams.get('payment_id') || urlParams.get('paymentId') || '';
+      let pending = {};
+      try { pending = JSON.parse(localStorage.getItem(CABINET_PENDING_ORDER_KEY) || '{}'); } catch {}
+      const sessionId = urlParams.get('session_id') || pending.sessionId || '';
+      const isDodoReturn = Boolean(urlParams.get('dodo_paid') === 'true' || urlParams.get('status') === 'success' || paymentId);
+
+      if (isDodoReturn && (paymentId || sessionId)) {
+        try {
+          const vRes = await fetch(getCabinetApiUrl('/api/verify-payment'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productKey: 'cabinetscan',
+              paymentMethod: 'dodo',
+              paymentId,
+              sessionId
+            })
+          });
+          const vData = await vRes.json().catch(() => ({}));
+          if (vRes.ok && vData.verified) {
+            localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
+          }
+        } catch (err) {
+          console.warn('CabinetScan payment verify error:', err);
+        }
+      }
+      checkPaymentStatus();
+    }
+
     function checkPaymentStatus() {
       if (isCustomerPaid()) {
         const banner = document.getElementById('paywall-banner');
@@ -1891,7 +1953,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         }
 
         const urlParams = new URLSearchParams(window.location.search);
-        const isRedirectReturn = urlParams.get('dodo_paid') === 'true' || urlParams.get('whop_paid') === 'true' || urlParams.get('status') === 'success' || urlParams.get('paid') === 'true' || Boolean(urlParams.get('payment_id'));
+        const isRedirectReturn = urlParams.get('dodo_paid') === 'true' || urlParams.get('whop_paid') === 'true' || urlParams.get('status') === 'success' || Boolean(urlParams.get('payment_id'));
         if (isRedirectReturn && !sessionStorage.getItem('CABINETSCAN_RETURN_DELIVERED')) {
           sessionStorage.setItem('CABINETSCAN_RETURN_DELIVERED', 'true');
           let pending = {};
@@ -1927,7 +1989,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       }
       lucide.createIcons();
     }
-    window.addEventListener('DOMContentLoaded', checkPaymentStatus);
+    window.addEventListener('DOMContentLoaded', verifyCabinetRedirectAndUnlock);
 
     function unlockDossier() {
       localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
@@ -2204,7 +2266,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
         <p class="text-zinc-500 font-mono">Last updated: November 22, 2026</p>
         <p><strong>1. Zero-Knowledge Ephemeral Processing:</strong> Uploaded images of medicine cabinets or supplement labels are analyzed purely in-memory via multimodal vision endpoints to perform compound OCR. Images are never archived, sold, or shared with third-party advertisers or insurance brokers.</p>
         <p><strong>2. Automatic PII Redaction:</strong> Our vision pipeline automatically masks and discards personally identifiable health information (names, prescription Rx numbers, doctor credentials, and addresses) before generating audit telemetry.</p>
-        <p><strong>3. Payment &amp; Billing Security:</strong> We do not store or process payment card numbers or banking credentials on our servers. All transactions are securely processed by PCI-DSS Level 1 certified payment partners (Paddle / Whop) using 256-bit SSL encryption.</p>
+        <p><strong>3. Payment &amp; Billing Security:</strong> We do not store or process payment card numbers or banking credentials on our servers. All transactions are securely processed by PCI-DSS Level 1 certified payment partners (Whop / Dodo Payments) using 256-bit SSL encryption.</p>
         <p><strong>4. Data Subject Rights:</strong> You may request full deletion of any associated session tokens or audit logs at any time by contacting our privacy team at <a href="mailto:support@cabinetscan.ai" class="text-emerald-400 underline">support@cabinetscan.ai</a>.</p>
       </div>
 

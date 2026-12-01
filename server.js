@@ -130,7 +130,7 @@ app.post('/api/scan', async (req, res) => {
     // Clean base64 if data URI prefix was sent
     const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
     const payload = {
       contents: [

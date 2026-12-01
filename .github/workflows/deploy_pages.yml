@@ -5,8 +5,7 @@ on:
     branches:
       - main
     paths:
-      - 'index.html'
-      - 'sample_dossier.html'
+      - '*.html'
       - 'sample_cabinetscan_dossier.pdf'
       - 'cabinetscan_doctor_briefing.mp4'
       - 'doctor_poster.jpg'
