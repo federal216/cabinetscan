@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '*.html'
+      - 'guides/**'
       - 'sample_cabinetscan_dossier.pdf'
       - 'cabinetscan_doctor_briefing.mp4'
       - 'doctor_poster.jpg'
