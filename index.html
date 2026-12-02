@@ -636,6 +636,9 @@
             Eliminate <strong class="text-rose-400">$1,700+/year</strong> in canceled supplements. Stop taking conflicting compounds that overload your liver and shut down intestinal absorption. Download once, optimize forever.
           </p>
 
+          <!-- Blurred Page-1 Clinical Dossier Preview (Before Payment) -->
+          <div id="cabResultsDocPreview" class="mb-7 max-w-2xl mx-auto"></div>
+
           <!-- Massive Price Anchor Block -->
           <div class="flex items-center justify-center gap-3 mb-8">
             <div class="text-right">
@@ -1376,9 +1379,93 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       renderScheduleGroup('schedule-morning', data.optimized_schedule?.morning || [], 'bg-emerald-400', paid);
       renderScheduleGroup('schedule-midday', data.optimized_schedule?.midday || [], 'bg-cyan-400', paid);
       renderScheduleGroup('schedule-bedtime', data.optimized_schedule?.bedtime || [], 'bg-indigo-400', paid);
+      renderCabinetDocPreview(data);
 
       lucide.createIcons();
       resultsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function escapeCabHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function buildCabinetPageOnePreviewMarkup(data, compact = false) {
+      if (isCustomerPaid()) return '';
+      const scan = data || currentScanData || (typeof getMockAnalysis === 'function' ? getMockAnalysis() : null) || {};
+      const bottlesCount = (scan.detected_bottles && scan.detected_bottles.length) || 8;
+      const clashesCount = (scan.critical_clashes && scan.critical_clashes.length) || 3;
+      const monthlyWaste = scan.wasted_monthly_spend_usd || 145;
+      const yearlyWaste = monthlyWaste * 12;
+      const topClash = (scan.critical_clashes && scan.critical_clashes[0]) || { compounds: 'Magnesium vs Calcium (DMT1 Block)', badge: '82% SHUTDOWN' };
+      const dateStr = new Date().toISOString().split('T')[0];
+
+      return `
+        <div class="rounded-2xl border-2 border-emerald-500/40 bg-white text-slate-900 overflow-hidden shadow-2xl text-left">
+          <div class="h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500"></div>
+          <div class="bg-slate-900 px-4 py-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-black tracking-wider text-white uppercase truncate">CABINETSCAN AI — MASTER CLINICAL DOSSIER</div>
+              <div class="text-[10px] font-mono text-emerald-400 truncate">PAGE 1 OF 10 &bull; ${escapeCabHtml(dateStr)} &bull; ${bottlesCount} Compounds &bull; ${clashesCount} Clashes</div>
+            </div>
+            <span class="shrink-0 text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ READY</span>
+          </div>
+          <div class="relative ${compact ? 'p-3.5' : 'p-5'} bg-slate-50">
+            <div class="blur-[5.5px] select-none pointer-events-none space-y-3" aria-hidden="true">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div>
+                  <div class="text-xs font-extrabold text-emerald-700 uppercase">Section 1: Molecular Interaction &amp; Organ Load Audit</div>
+                  <div class="text-sm font-black text-slate-900">PHI Masked: ████████ [HIPAA ZERO-KNOWLEDGE]</div>
+                </div>
+                <div class="text-[10px] font-mono bg-rose-100 text-rose-800 px-2 py-1 rounded font-bold">${clashesCount} CRITICAL</div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center font-mono">
+                <div class="bg-white border border-slate-200 rounded-lg p-2">
+                  <div class="text-[9px] text-slate-500 uppercase">Compounds</div>
+                  <div class="text-xs sm:text-sm font-black text-slate-900">${bottlesCount} Items</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg p-2">
+                  <div class="text-[9px] text-slate-500 uppercase">Severe Clashes</div>
+                  <div class="text-xs sm:text-sm font-black text-rose-700">${clashesCount} Found</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-lg p-2">
+                  <div class="text-[9px] text-slate-500 uppercase">Waste Prevented</div>
+                  <div class="text-xs sm:text-sm font-black text-emerald-700">$${yearlyWaste.toLocaleString()}/yr</div>
+                </div>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-700 space-y-1">
+                <div class="font-bold text-slate-900">Primary Clash: ${escapeCabHtml(topClash.compounds)} (${escapeCabHtml(topClash.badge)})</div>
+                <div>Complete Morning / Midday / Bedtime circadian spacing protocol, CYP3A4 hepatic clearance checklist, and .ics calendar alarms...</div>
+              </div>
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/60 to-slate-950/85 backdrop-blur-[1px] flex flex-col items-center justify-center p-4 text-center">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-mono font-bold uppercase mb-1.5">
+                <span>🔒 Document Compiled — Pay &amp; Download</span>
+              </div>
+              <div class="text-xs sm:text-sm font-black text-white">Your 10-Page Clinical Dossier Is Ready</div>
+              <div class="text-[11px] text-zinc-300 font-mono mt-0.5 max-w-sm">Complete checkout ($99) to unblur Page 1–10 and download your PDF + Calendar (.ics).</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCabinetDocPreview(data) {
+      const scan = data || currentScanData || null;
+      const sub = document.getElementById('cabModalSubtitle');
+      if (sub && scan && scan.detected_bottles) {
+        sub.innerText = `${scan.detected_bottles.length} Compounds & ${scan.critical_clashes?.length || 0} Clashes Audited · 10-Page PDF ($99.00)`;
+      }
+      const paid = isCustomerPaid();
+      const resEl = document.getElementById('cabResultsDocPreview');
+      if (resEl) {
+        resEl.innerHTML = buildCabinetPageOnePreviewMarkup(scan, false);
+        resEl.classList.toggle('hidden', paid);
+      }
+      const modalEl = document.getElementById('cabModalDocPreview');
+      if (modalEl) {
+        modalEl.innerHTML = buildCabinetPageOnePreviewMarkup(scan, true);
+        modalEl.classList.toggle('hidden', paid);
+      }
     }
 
     function renderScheduleGroup(elementId, items, dotColor, paid = false) {
@@ -1555,6 +1642,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
     }
 
     function openCheckoutModal(initialTab) {
+      renderCabinetDocPreview(currentScanData);
       const modal = document.getElementById('checkoutModal');
       if (modal) modal.classList.remove('hidden');
       const emailEl = document.getElementById('cabCustEmail');
@@ -1920,6 +2008,7 @@ Respond ONLY with this raw JSON structure (no markdown fences):
 
     function checkPaymentStatus() {
       if (isCustomerPaid()) {
+        renderCabinetDocPreview(currentScanData);
         const banner = document.getElementById('paywall-banner');
         if (banner) {
           banner.innerHTML = `
@@ -2316,16 +2405,19 @@ Respond ONLY with this raw JSON structure (no markdown fences):
 
   <!-- CHECKOUT MODAL (DODO PAYMENTS, WHOP & CRYPTO) -->
   <div id="checkoutModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
-    <div class="bg-gradient-to-b from-[#0f172a] to-[#020617] border border-emerald-500/40 rounded-3xl p-6 sm:p-8 max-w-lg w-full relative shadow-[0_0_60px_rgba(16,185,129,0.25)] space-y-5">
+    <div class="bg-gradient-to-b from-[#0f172a] to-[#020617] border border-emerald-500/40 rounded-3xl p-6 sm:p-8 max-w-lg w-full relative shadow-[0_0_60px_rgba(16,185,129,0.25)] space-y-5 max-h-[92vh] overflow-y-auto">
       <button onclick="closeCheckoutModal()" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-2xl font-mono cursor-pointer">&times;</button>
 
       <div class="flex items-center space-x-3">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-black text-emerald-400 text-lg">💊</div>
         <div>
           <h3 class="text-lg font-black text-white">CabinetScan AI Master Dossier</h3>
-          <p class="text-xs text-zinc-400">Lifetime Clinical Audit &amp; Drug Clash Matrix ($99.00)</p>
+          <p id="cabModalSubtitle" class="text-xs text-zinc-400">Lifetime Clinical Audit &amp; Drug Clash Matrix ($99.00)</p>
         </div>
       </div>
+
+      <!-- Blurred Page-1 Preview Inside Checkout -->
+      <div id="cabModalDocPreview"></div>
 
       <!-- Required Customer Email for Guaranteed PDF Delivery -->
       <div class="space-y-1.5">

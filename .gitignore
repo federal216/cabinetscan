@@ -18,3 +18,4 @@ scripts/poll_and_recompile.py
 .vercel
 .vercel
 .env*
+data/PAYMENT_GATEWAYS_ACCOUNT_REGISTRY.md
