@@ -522,9 +522,28 @@
         </div>
       </div>
 
+      <!-- Uploaded Photo Mini Pre-Scan Preview (Populated when user uploads photos) -->
+      <div id="cab-upload-preview-strip" class="hidden rounded-2xl bg-gradient-to-br from-emerald-950/35 via-zinc-900/90 to-zinc-950 border border-emerald-500/35 p-5 shadow-xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-mono font-bold uppercase tracking-wider mb-1.5" id="cab-upload-badge">
+              0 Photo(s) Staged · Free Pre-Scan Mode
+            </div>
+            <h3 class="text-sm sm:text-base font-extrabold text-white">Your Uploaded Cabinet Photos &amp; Free Mini Pre-Scan</h3>
+            <p id="cab-upload-note" class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+              Your shelf photos are staged safely. Full custom Vision OCR on your specific bottle labels unlocks after checkout — preview 1 critical clash sample, timing lock, and Page 1 of the 10-page dossier below.
+            </p>
+          </div>
+          <button id="cab-upload-unlock-btn" type="button" onclick="openCheckoutModal('dodo')" class="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer whitespace-nowrap">
+            Unlock Custom OCR &amp; PDF ($99) &rarr;
+          </button>
+        </div>
+        <div id="cab-upload-thumbs" class="flex flex-wrap gap-2.5"></div>
+      </div>
+
       <!-- Detected Bottles Pills -->
       <div class="rounded-2xl bg-zinc-900/40 border border-white/5 p-5">
-        <h3 class="text-xs font-mono text-zinc-400 uppercase tracking-wider mb-3">Detected Inventory on Shelf</h3>
+        <h3 id="detected-bottles-heading" class="text-xs font-mono text-zinc-400 uppercase tracking-wider mb-3">Detected Inventory on Shelf</h3>
         <div id="detected-bottles-list" class="flex flex-wrap gap-2">
           <!-- Populated by JS -->
         </div>
@@ -1155,28 +1174,32 @@
       errorBanner.classList.add('hidden');
       scanStepText.innerText = "Analyzing " + files.length + " photo(s): bottle labels & active dosages via Vision OCR...";
 
-      // If user hasn't purchased the $99 Master License yet:
+      // If user hasn't purchased the $99 Master License yet: show uploaded thumbnails + honest pre-scan teaser instead of blocking immediately with modal
       if (!isCustomerPaid()) {
+        let previewPhotos = [];
+        try {
+          previewPhotos = await Promise.all(files.map(f => readAndShrink(f, 800)));
+        } catch (err) {
+          console.warn("Preview shrink error:", err);
+        }
+        window.uploadedCabinetPhotos = previewPhotos;
+        if (previewPhotos[0]?.dataUrl) previewImage.src = previewPhotos[0].dataUrl;
+
+        scanStepText.innerText = "Staging " + files.length + " uploaded bottle photo(s) & building pre-scan profile...";
         setTimeout(() => {
-          scanStepText.innerText = "Analyzing bottle labels & cross-referencing molecular conflicts...";
+          scanStepText.innerText = "✓ Pre-Scan Teaser Ready — Showing sample clash profile & blurred Page-1 dossier.";
           setTimeout(() => {
-            scanStepText.innerText = "⚠️ 8 Compounds & 2 Dangerous Contraindications Detected! Custom 10-Page Clinical Dossier Compiled.";
-            setTimeout(() => {
-              // PAYWALL: no analysis before payment. Keep the data for the post-payment unlock, show only the checkout wall.
-              currentScanData = getMockAnalysis();
-              scanningState.classList.add('hidden');
-              dropZone.classList.remove('hidden');
-              resultsSection.classList.add('hidden');
-              openCheckoutModal('dodo');
-            }, 900);
-          }, 1400);
-        }, 1200);
+            currentScanData = getMockAnalysis();
+            renderResults(currentScanData);
+          }, 700);
+        }, 800);
         return;
       }
 
       // If customer has paid:
       try {
         const photos = await Promise.all(files.map(f => readAndShrink(f)));
+        window.uploadedCabinetPhotos = photos;
         executeScan(photos);
       } catch (err) {
         console.error("FileReader error: ", err);
@@ -1185,6 +1208,7 @@
     }
 
     function loadSampleStack() {
+      window.uploadedCabinetPhotos = [];
       const sampleImg = 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80';
       executeScan([{ dataUrl: sampleImg, mimeType: 'image/jpeg' }], true);
     }
@@ -1300,10 +1324,56 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       return JSON.parse(clean);
     }
 
+    function renderCabinetUploadPreview(paid) {
+      const strip = document.getElementById('cab-upload-preview-strip');
+      const thumbs = document.getElementById('cab-upload-thumbs');
+      const badge = document.getElementById('cab-upload-badge');
+      const note = document.getElementById('cab-upload-note');
+      const btn = document.getElementById('cab-upload-unlock-btn');
+      const heading = document.getElementById('detected-bottles-heading');
+      const photos = Array.isArray(window.uploadedCabinetPhotos) ? window.uploadedCabinetPhotos : [];
+
+      if (!strip || !thumbs) return;
+      if (!photos.length) {
+        strip.classList.add('hidden');
+        if (heading) heading.innerText = 'Detected Inventory on Shelf';
+        return;
+      }
+
+      thumbs.innerHTML = '';
+      photos.forEach((p, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'w-16 h-16 rounded-xl overflow-hidden border border-emerald-500/40 bg-zinc-950 shrink-0 relative';
+        const img = document.createElement('img');
+        img.src = p.dataUrl;
+        img.alt = `Uploaded cabinet photo ${idx + 1}`;
+        img.className = 'w-full h-full object-cover';
+        wrap.appendChild(img);
+        thumbs.appendChild(wrap);
+      });
+
+      if (paid) {
+        if (badge) badge.innerText = `${photos.length} Photo(s) Audited · Master License Active`;
+        if (note) note.innerText = 'Your uploaded cabinet photos are attached to this session.';
+        if (btn) btn.classList.add('hidden');
+        if (heading) heading.innerText = 'Detected Inventory on Shelf';
+      } else {
+        if (badge) badge.innerText = `${photos.length} Photo(s) Staged · Free Pre-Scan Mode`;
+        if (note) note.innerText = 'Your shelf photos are staged safely. Custom Vision OCR on your exact bottle labels unlocks upon Master License purchase — preview 1 sample clash, timing lock, and blurred Page-1 dossier below.';
+        if (btn) btn.classList.remove('hidden');
+        if (heading) heading.innerText = 'Reference Pre-Scan Profile (Custom Bottle OCR Unlocks on Purchase)';
+      }
+
+      strip.classList.remove('hidden');
+    }
+
     function renderResults(data) {
       scanningState.classList.add('hidden');
       dropZone.classList.remove('hidden');
       resultsSection.classList.remove('hidden');
+
+      const paid = isCustomerPaid();
+      renderCabinetUploadPreview(paid);
 
       // Stats
       const monthlyWaste = data.wasted_monthly_spend_usd || 145;
@@ -1331,7 +1401,6 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       const conflictsList = document.getElementById('conflicts-list');
       conflictsList.innerHTML = '';
       const allClashes = data.critical_clashes || [];
-      const paid = isCustomerPaid();
 
       allClashes.forEach((c, idx) => {
         // In free teaser mode, show ONLY 1st clash!
