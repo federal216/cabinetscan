@@ -1,9 +1,9 @@
-name: Weekly Autonomous Health Telemetry Audit
+name: Monthly Autonomous Health Telemetry Audit
 
 on:
   schedule:
-    # Runs every 7 days (Every Monday at 06:00 UTC)
-    - cron: '0 6 * * 1'
+    # Runs once a month on the 28th at 04:25 UTC (07:25 TRT)
+    - cron: '25 4 28 * *'
   workflow_dispatch: # Allows manual trigger from GitHub UI anytime
 
 permissions:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
