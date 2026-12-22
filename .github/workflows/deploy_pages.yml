@@ -7,6 +7,7 @@ on:
     paths:
       - '*.html'
       - 'guides/**'
+      - 'data/interaction_engine.js'
       - 'sample_cabinetscan_dossier.pdf'
       - 'cabinetscan_doctor_briefing.mp4'
       - 'doctor_poster.jpg'
@@ -14,6 +15,7 @@ on:
       - 'logo.png'
       - 'logo_3d.jpg'
       - 'cabinetscan_logo_luxury.png'
+      - 'whop_cabinetscan_cover.jpg'
       - 'robots.txt'
       - 'sitemap.xml'
       - '.github/workflows/deploy_pages.yml'
@@ -30,7 +32,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build & Package Site
+    name: Build & Package Public Static Assets Only
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -39,10 +41,19 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Stage public website files only (exclude server/api/lib/scripts)
+        run: |
+          mkdir -p _site _site/data
+          for file in *.html *.pdf *.mp4 *.mp3 *.jpg *.png robots.txt sitemap.xml; do
+            if [ -f "$file" ]; then cp "$file" _site/; fi
+          done
+          if [ -d "guides" ]; then cp -R guides _site/guides; fi
+          if [ -f "data/interaction_engine.js" ]; then cp data/interaction_engine.js _site/data/; fi
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
 
   deploy:
     name: Deploy to GitHub Pages CDN

@@ -3,8 +3,8 @@ import subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(r"C:\Users\İBO\.gemini\antigravity\scratch\cabinetscan")
-IMG_SRC = Path(r"C:\Users\İBO\.gemini\antigravity\brain\c8b3a174-68a7-4b61-9d8e-bf1a05ca8e5f\female_longevity_doctor_portrait_1795274627490.jpg")
+ROOT = Path(__file__).resolve().parent
+IMG_SRC = Path(os.environ.get("DOCTOR_PORTRAIT_PATH", str(ROOT / "doctor_poster.jpg")))
 AUDIO_SRC = ROOT / "dr_elena_voice.mp3"
 POSTER_OUT = ROOT / "doctor_poster.jpg"
 VIDEO_OUT = ROOT / "cabinetscan_doctor_briefing.mp4"

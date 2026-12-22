@@ -3,10 +3,18 @@ import json
 import pathlib
 import re
 
-ROOT = pathlib.Path(r"C:\Users\İBO\.copilot\repos\cabinetscan")
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 BASE_URL = "https://federal216.github.io/cabinetscan"
-TODAY = "2026-12-02"
+TODAY = "2026-12-22"
+
+
+def clean_truncate(text: str, limit: int = 165) -> str:
+    s = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(s) <= limit:
+        return s
+    cut = s[:limit].rsplit(" ", 1)[0].rstrip(".,;:—- ")
+    return f"{cut}…"
 
 
 def slugify(text: str) -> str:
@@ -263,7 +271,7 @@ def main():
             group="Molecular Clashes",
             h1=f"{pair_title} — Interaction & Absorption Audit",
             title=f"{pair_title} Clash: {item.get('badge', sev)} | CabinetScan AI",
-            desc=f"{item.get('category', '')}: {item.get('mechanism', '')[:165]}",
+            desc=clean_truncate(f"{item.get('category', '')}: {item.get('mechanism', '')}", 175),
             badge=f"{sev} · {item.get('badge', 'CLASH')}",
             tone=tone,
             cards=cards,
@@ -347,7 +355,7 @@ def main():
                 group="Compounds & Medications",
                 h1=f"{cv.get('inn_name', ck)} — Global Brand Crosswalk & Safety Audit",
                 title=f"{cv.get('inn_name', ck)} International Brands & Clinical Warnings | CabinetScan AI",
-                desc=f"Global brand equivalents and FDA/EMA interaction alerts for {cv.get('inn_name', ck)}: {str(cv.get('critical_fda_ema_alert', ''))[:150]}",
+                desc=clean_truncate(f"Global brand equivalents and FDA/EMA interaction alerts for {cv.get('inn_name', ck)}: {cv.get('critical_fda_ema_alert', '')}", 175),
                 badge="GLOBAL PHARMACOPEIA",
                 tone="sky",
                 cards=cards,
@@ -442,7 +450,7 @@ def main():
             group="Condition Contraindications",
             h1=f"{cond} — Supplement & Medication Contraindications",
             title=f"{cond} (ICD-10 {icd}) Supplement Contraindications | CabinetScan AI",
-            desc=f"Supplements to avoid with {cond} (ICD-10 {icd}): {', '.join(dis.get('contraindicated_supplements', [])[:3])}. {dis.get('clinical_mechanism', '')[:110]}",
+            desc=clean_truncate(f"Supplements to avoid with {cond} (ICD-10 {icd}): {', '.join(dis.get('contraindicated_supplements', [])[:3])}. {dis.get('clinical_mechanism', '')}", 175),
             badge=f"{sev} · ICD-10 {icd}",
             tone="rose" if sev == "CRITICAL" else "amber",
             cards=cards,
@@ -467,7 +475,7 @@ def main():
             group="Clinical Biomarkers",
             h1=f"{marker} — Organ Load & Supplement Impact Guide",
             title=f"{marker} Optimal Range & Supplement Elevation Protocol | CabinetScan AI",
-            desc=f"{bm.get('organ', '')} biomarker guide for {marker}. Optimal range: {bm.get('optimal_range', '')}. {bm.get('clinical_significance', '')[:120]}",
+            desc=clean_truncate(f"{bm.get('organ', '')} biomarker guide for {marker}. Optimal range: {bm.get('optimal_range', '')}. {bm.get('clinical_significance', '')}", 175),
             badge=bm.get("organ", "BIOMARKER"),
             tone="sky",
             cards=cards,
@@ -496,7 +504,7 @@ def main():
             group="Prescription Drug Classes",
             h1=f"{cname} — Supplement & Nootropic Trap Audit",
             title=f"{cname} Supplement Interactions & Traps | CabinetScan AI",
-            desc=f"Critical supplement traps for {cname} ({', '.join(drugs[:3])}): {' '.join(traps)[:140]}",
+            desc=clean_truncate(f"Critical supplement traps for {cname} ({', '.join(drugs[:3])}): {' '.join(traps)}", 175),
             badge="RX DRUG CLASS",
             tone="amber",
             cards=cards,

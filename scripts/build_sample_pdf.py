@@ -2,7 +2,7 @@ import os
 import subprocess
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\İBO\.gemini\antigravity\scratch\cabinetscan")
+ROOT = Path(__file__).resolve().parent.parent
 HTML_FILE = ROOT / "sample_dossier.html"
 PDF_FILE = ROOT / "sample_cabinetscan_dossier.pdf"
 

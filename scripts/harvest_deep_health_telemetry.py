@@ -2,7 +2,7 @@ import json
 import os
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\İBO\.gemini\antigravity\scratch\cabinetscan")
+ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(exist_ok=True)
 

@@ -946,8 +946,8 @@
       <div>&copy; 2026 CabinetScan AI &bull; Autonomous Pharmacological Audit Engine</div>
       <div class="flex items-center gap-3">
         <a href="mailto:hseenglishdestek@gmail.com" class="text-zinc-400 hover:text-emerald-400 transition">hseenglishdestek@gmail.com</a>
-        <span>&bull;</span>
-        <button type="button" onclick="openKeyModal()" class="text-zinc-600 hover:text-zinc-400 underline transition-colors">
+        <span id="devKeySep" class="hidden">&bull;</span>
+        <button type="button" id="devKeyTriggerBtn" onclick="openKeyModal()" class="hidden text-zinc-600 hover:text-zinc-400 underline transition-colors">
           Dev / API Key
         </button>
       </div>
@@ -1017,18 +1017,24 @@
     }
     initMobileAutoAudio();
 
-    // API Key State (Safe null-check so JS never throws)
+    // API Key State (Safe null-check so JS never throws; Dev button shown only with ?dev=1 or existing custom key)
     function checkApiKey() {
       const key = localStorage.getItem('CABINETSCAN_GEMINI_KEY');
+      const isDevMode = new URLSearchParams(window.location.search).get('dev') === '1' || Boolean(key && key.trim().length > 5);
+      const devBtn = document.getElementById('devKeyTriggerBtn');
+      const devSep = document.getElementById('devKeySep');
+      if (devBtn) devBtn.classList.toggle('hidden', !isDevMode);
+      if (devSep) devSep.classList.toggle('hidden', !isDevMode);
+
       const dot = document.getElementById('api-status-dot');
       const text = document.getElementById('api-status-text');
       if (dot && text) {
         if (key && key.trim().length > 5) {
           dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-          text.innerText = "Gemini Key: Active";
+          text.innerText = "Gemini Key: Custom Active";
         } else {
-          dot.className = "w-2 h-2 rounded-full bg-amber-400";
-          text.innerText = "Set Gemini Key (Demo Mode)";
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          text.innerText = "Cloud Vision Engine: Ready";
         }
       }
     }
@@ -1220,26 +1226,46 @@
       resultsSection.classList.add('hidden');
       errorBanner.classList.add('hidden');
 
+      if (isSample) {
+        fallbackDemoScan();
+        return;
+      }
+
+      const images = photos.map(p => ({ base64: (p.dataUrl || '').split(',')[1] || p.dataUrl, mimeType: p.mimeType || 'image/jpeg' }));
       const userKey = localStorage.getItem('CABINETSCAN_GEMINI_KEY');
 
-      if (!isSample && userKey && userKey.trim().length > 10) {
+      if (userKey && userKey.trim().length > 10) {
         scanStepText.innerText = "Transmitting " + photos.length + " image(s) to Gemini 2.5 Flash Vision...";
         try {
-          const images = photos.map(p => ({ base64: p.dataUrl.split(',')[1], mimeType: p.mimeType }));
-          const result = await callGeminiVision(images, userKey);
+          const result = await callGeminiVision(images, userKey.trim());
           currentScanData = result;
           renderResults(result);
+          return;
         } catch (err) {
           console.error(err);
-          showError("API Error: " + err.message + ". Falling back to demo preview.");
-          fallbackDemoScan();
+          showError("Custom Key Error: " + err.message + ". Trying server Vision endpoint...");
         }
-      } else {
-        if (!isSample) {
-          showError("Demo Reference Preview: Save your own free Gemini Vision API key (Dev / API Key in footer) to scan your custom uploaded bottles live.");
-        }
-        fallbackDemoScan();
       }
+
+      // Primary server-side Vision API scan (/api/scan on Vercel/Node backend)
+      scanStepText.innerText = "Analyzing " + photos.length + " bottle photo(s) via CabinetScan Cloud Vision API...";
+      try {
+        const srvRes = await fetch(getCabinetApiUrl('/api/scan'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ images })
+        });
+        const srvJson = await srvRes.json().catch(() => ({}));
+        if (srvRes.ok && srvJson && srvJson.data) {
+          currentScanData = srvJson.data;
+          renderResults(srvJson.data);
+          return;
+        }
+      } catch (srvErr) {
+        console.warn('Cloud Vision endpoint unreachable, using reference preview:', srvErr);
+      }
+
+      fallbackDemoScan();
     }
 
     function fallbackDemoScan() {
@@ -1570,16 +1596,12 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       });
     }
 
-    // Check customer payment status
+    // Check customer payment status (never unlock from unverified URL query flags)
     function isCustomerPaid() {
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('locked') === 'true' || urlParams.get('reset') === 'true') {
         localStorage.removeItem('CABINETSCAN_PAID_CONFIRMED');
         return false;
-      }
-      if (urlParams.get('whop_paid') === 'true') {
-        localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
-        return true;
       }
       return localStorage.getItem('CABINETSCAN_PAID_CONFIRMED') === 'true';
     }
@@ -1811,8 +1833,8 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       const email = requireCabinetEmailFromModal();
       if (!email) return;
       saveCabinetPendingOrder({ paymentMethod: 'whop' });
-      const whopUrl = `https://whop.com/checkout/plan_ikEY1bP1Pk7di?email=${encodeURIComponent(email)}`;
-      window.open(whopUrl, '_blank') || (window.location.href = whopUrl);
+      const whopUrl = `https://whop.com/hseapp/cabinetscan-ai-master-dossier/?email=${encodeURIComponent(email)}`;
+      window.open(whopUrl, '_blank', 'noopener,noreferrer') || (window.location.href = whopUrl);
     }
 
     function switchCabinetModalCryptoCoin(coin) {
@@ -2042,6 +2064,9 @@ Respond ONLY with this raw JSON structure (no markdown fences):
 
     async function verifyCabinetRedirectAndUnlock() {
       const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('checkout') === '1' && !isCustomerPaid()) {
+        setTimeout(() => openCheckoutModal('dodo'), 250);
+      }
       if (isCustomerPaid()) {
         checkPaymentStatus();
         return;
@@ -2049,24 +2074,32 @@ Respond ONLY with this raw JSON structure (no markdown fences):
       const paymentId = urlParams.get('payment_id') || urlParams.get('paymentId') || '';
       let pending = {};
       try { pending = JSON.parse(localStorage.getItem(CABINET_PENDING_ORDER_KEY) || '{}'); } catch {}
-      const sessionId = urlParams.get('session_id') || pending.sessionId || '';
+      const sessionId = urlParams.get('session_id') || urlParams.get('membership_id') || pending.sessionId || '';
+      const isWhopReturn = urlParams.get('whop_paid') === 'true';
       const isDodoReturn = Boolean(urlParams.get('dodo_paid') === 'true' || urlParams.get('status') === 'success' || paymentId);
 
-      if (isDodoReturn && (paymentId || sessionId)) {
+      if ((isWhopReturn || isDodoReturn) && (paymentId || sessionId)) {
         try {
           const vRes = await fetch(getCabinetApiUrl('/api/verify-payment'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               productKey: 'cabinetscan',
-              paymentMethod: 'dodo',
+              paymentMethod: isWhopReturn ? 'whop' : 'dodo',
               paymentId,
-              sessionId
+              sessionId,
+              customerEmail: pending.email || getCabinetCustomerEmail()
             })
           });
           const vData = await vRes.json().catch(() => ({}));
           if (vRes.ok && vData.verified) {
             localStorage.setItem('CABINETSCAN_PAID_CONFIRMED', 'true');
+            deliverCabinetPdfByEmail({
+              paymentMethod: isWhopReturn ? 'whop' : 'dodo',
+              paymentId,
+              sessionId,
+              customerEmail: pending.email || getCabinetCustomerEmail()
+            });
           }
         } catch (err) {
           console.warn('CabinetScan payment verify error:', err);

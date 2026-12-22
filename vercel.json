@@ -7,12 +7,17 @@
       "config": {
         "includeFiles": [
           "sample_cabinetscan_dossier.pdf",
-          "lib/**"
+          "lib/**",
+          "data/*.json"
         ]
       }
     },
     {
       "src": "*.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "guides/**/*.html",
       "use": "@vercel/static"
     },
     {
@@ -28,6 +33,14 @@
     {
       "src": "/api/status",
       "dest": "/api/status.js"
+    },
+    {
+      "src": "/api/scan",
+      "dest": "/api/scan.js"
+    },
+    {
+      "src": "/api/database",
+      "dest": "/api/database.js"
     },
     {
       "src": "/api/dodo/initialize",
@@ -48,6 +61,10 @@
     {
       "src": "/api/webhooks/whop",
       "dest": "/api/webhooks/whop.js"
+    },
+    {
+      "src": "/api/waitlist",
+      "dest": "/api/waitlist.js"
     },
     {
       "src": "/(.*)",

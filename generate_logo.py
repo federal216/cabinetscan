@@ -1,3 +1,4 @@
+from pathlib import Path
 import math
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -80,6 +81,6 @@ b_draw.line([cx + 220, cy + 220, cx + 220, cy + 220 - t_len], fill=(52, 211, 153
 img.paste(beam_layer, (0, 0), beam_layer)
 
 # Save high-res PNG
-output_path = r"C:\Users\İBO\.gemini\antigravity\scratch\cabinetscan\logo.png"
+output_path = str(Path(__file__).resolve().parent / "logo.png")
 img.save(output_path, "PNG")
 print(f"Logo generated successfully at: {output_path}")

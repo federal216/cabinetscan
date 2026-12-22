@@ -1103,10 +1103,10 @@ print("[*] Compiling 10-Page PDF via Microsoft Edge Headless...")
 subprocess.run(cmd, check=True)
 print(f"[+++] SUCCESS! Exactly 10-Page PDF compiled: {PDF_FILE} ({PDF_FILE.stat().st_size} bytes)")
 for target in [
-    Path(r"C:\Users\İBO\.gemini\antigravity\scratch\hse-english-site\sample_cabinetscan_dossier.pdf"),
+    ROOT.parent / "hse-english-site" / "sample_cabinetscan_dossier.pdf",
     ROOT / "lib" / "pdfs" / "sample_cabinetscan_dossier.pdf",
-    Path(r"C:\Users\İBO\.copilot\repos\lambospec-ai\lib\pdfs\sample_cabinetscan_dossier.pdf"),
-    Path(r"C:\Users\İBO\.copilot\repos\rolex-counterfeit-detector-chronospec\lib\pdfs\sample_cabinetscan_dossier.pdf"),
+    ROOT.parent / "lambospec-ai" / "lib" / "pdfs" / "sample_cabinetscan_dossier.pdf",
+    ROOT.parent / "rolex-counterfeit-detector-chronospec" / "lib" / "pdfs" / "sample_cabinetscan_dossier.pdf",
 ]:
     shutil.copy2(PDF_FILE, target)
     print(f"  -> Synced to {target}")
